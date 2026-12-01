@@ -4,7 +4,7 @@
 
 访问：**[广东电力市场仿真平台](https://power-market-wswdriet.sealosgzg.site/#transmission)**。
 
-2026-12-01 已部署至 Sealos 广州区域，应用名称为 `power-market-kbynnedk`，运行镜像为 `ghcr.io/windeer83/guangdong-power-market-simulator:sha-e556e6c`。配置为 1 个实例、0.5 核 CPU、512 MiB 内存，无数据库和持久化磁盘。
+2026-12-01 已部署至 Sealos 广州区域，应用名称为 `power-market-kbynnedk`，运行镜像为 `ghcr.io/windeer83/guangdong-power-market-simulator:sha-7a67781`。配置为 1 个实例、0.5 核 CPU、512 MiB 内存，无数据库和持久化磁盘。
 
 部署验证：实例 Ready 1/1，首页和 `/healthz` 返回 HTTP 200；公网页面已检查单击公式、双击依赖展开、情景切换、导出和手机布局。
 

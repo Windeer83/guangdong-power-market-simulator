@@ -27,7 +27,7 @@ kind: Deployment
 metadata:
   name: ${{ defaults.app_name }}
   annotations:
-    originImageName: ghcr.io/windeer83/guangdong-power-market-simulator:sha-e556e6c
+    originImageName: ghcr.io/windeer83/guangdong-power-market-simulator:sha-7a67781
     deploy.cloud.sealos.io/minReplicas: '1'
     deploy.cloud.sealos.io/maxReplicas: '1'
   labels:
@@ -51,7 +51,7 @@ spec:
         runAsUser: 10001
       containers:
         - name: ${{ defaults.app_name }}
-          image: ghcr.io/windeer83/guangdong-power-market-simulator:sha-e556e6c
+          image: ghcr.io/windeer83/guangdong-power-market-simulator:sha-7a67781
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false
