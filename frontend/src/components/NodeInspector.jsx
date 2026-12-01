@@ -73,11 +73,23 @@ export default function NodeInspector({
         84,
         Math.min(rect.top, window.innerHeight - actualHeight - margin),
       );
-      setPosition({ left, top, width, visibility: "visible" });
+      setPosition((previous) =>
+        previous.left === left &&
+        previous.top === top &&
+        previous.width === width &&
+        previous.visibility === "visible"
+          ? previous
+          : { left, top, width, visibility: "visible" },
+      );
     }
     place();
+    const observer = new ResizeObserver(place);
+    observer.observe(panel.current);
     window.addEventListener("resize", place);
-    return () => window.removeEventListener("resize", place);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", place);
+    };
   }, [selection.anchor, id]);
   useEffect(() => {
     function closeKey(e) {
