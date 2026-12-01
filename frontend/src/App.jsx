@@ -299,25 +299,6 @@ export default function App() {
             </button>
           ))}
         </nav>
-        <div className="sidebar-model">
-          <div className="model-monogram">
-            SD<span>v12</span>
-          </div>
-          <strong>系统动力学模型</strong>
-          <p>
-            416 变量 <b>·</b> 15 存量
-          </p>
-          <div className="sidebar-divider" />
-          <span>
-            广东年度中长期
-            <br />
-            综合成交价格研究
-          </span>
-        </div>
-        <div className="sidebar-bottom">
-          <span className="status-dot" />
-          本地情景 · 独立计算
-        </div>
       </aside>
       {mobileMenu && (
         <button

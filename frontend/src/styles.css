@@ -252,62 +252,6 @@ p {
   color: white;
   box-shadow: 0 4px 14px #081b3920;
 }
-.sidebar-model {
-  margin: auto 26px 34px;
-  padding-top: 60px;
-}
-.model-monogram {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 24px;
-  color: #c9d9ed;
-  letter-spacing: -1px;
-  font-weight: 300;
-}
-.model-monogram span {
-  font-size: 10px;
-  letter-spacing: 0;
-  border: 1px solid #345275;
-  color: #839ebf;
-  padding: 1px 6px;
-  border-radius: 3px;
-}
-.sidebar-model strong {
-  font-size: 12px;
-  font-weight: 500;
-  color: #b9cbe0;
-  display: block;
-  margin-top: 10px;
-}
-.sidebar-model p {
-  font-size: 11px;
-  color: #7f98b7;
-  margin-top: 5px;
-}
-.sidebar-model p b {
-  padding: 0 4px;
-  font-weight: 400;
-}
-.sidebar-divider {
-  height: 1px;
-  background: #284467;
-  margin: 23px 0 18px;
-}
-.sidebar-model > span {
-  font-size: 11px;
-  color: #6c88ab;
-  line-height: 1.9;
-}
-.sidebar-bottom {
-  border-top: 1px solid #264264;
-  padding: 17px 24px;
-  color: #7d9bbb;
-  font-size: 10px;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-}
 .status-dot {
   display: inline-block;
   width: 6px;
