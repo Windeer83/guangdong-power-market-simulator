@@ -1,0 +1,61 @@
+# 在 Sealos 创建应用
+
+## 1. 确认 GitHub 镜像已发布
+
+打开仓库的 [Actions](https://github.com/Windeer83/guangdong-power-market-simulator/actions)，确认最新的 **Test and publish container** 为绿色。流水线已包含 Python 测试、镜像构建、实际容器启动和仿真接口检查。
+
+镜像地址：
+
+```text
+ghcr.io/windeer83/guangdong-power-market-simulator:latest
+```
+
+## 2. 首次设置 GHCR 包的可见性
+
+GitHub 的代码仓库可见性和容器包可见性分别管理。GHCR 第一次发布的包默认可能为 Private；代码公开后仍需确认包设置。
+
+打开 [容器包设置](https://github.com/users/Windeer83/packages/container/guangdong-power-market-simulator/settings)，在 **Danger Zone → Change package visibility** 中将此包设为 **Public**。这是一次性操作，后续同名镜像版本沿用该设置。
+
+设置后 Sealos 可匿名拉取，无需填写 GitHub 密码或令牌。如选择保留私有镜像，使用具备 `read:packages` 权限的 GitHub Personal Access Token（classic）作为镜像仓库凭据。
+
+官方说明：[GitHub Container Registry](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry)、[包的可见性](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility)。
+
+## 3. 创建 Sealos 应用
+
+进入 Sealos 的“应用管理 / App Launchpad / App Deploy”，创建新应用。可按下表起步，再根据实际访问量调整资源。
+
+| 配置项 | 填写值 |
+| --- | --- |
+| 应用名称 | `power-market-simulator` |
+| 镜像 | `ghcr.io/windeer83/guangdong-power-market-simulator:latest` |
+| 实例数 | 1 |
+| CPU | 0.5 核 |
+| 内存 | 512 MiB |
+| 容器端口 | **8000** |
+| 公网访问 | 开启 |
+| 启动命令 / 参数 | 留空，使用镜像默认命令 |
+| 环境变量 | 无需添加 |
+| 持久化存储 | 无需添加 |
+| 健康检查（如可配置） | HTTP GET `/healthz`，端口 8000 |
+
+如果所在区域提供 GitHub/GHCR 镜像加速，按 Sealos 控制台的实际提示使用；保留镜像仓库路径和版本标签。加速地址取自控制台，不使用未经核实的第三方镜像域名。
+
+部署后打开 Sealos 分配的公网域名，确认首页显示基准情景 **484.69 元/MWh**。选择“煤价上涨”并点击“运行仿真”，应显示 **507.86 元/MWh**。这两项是演示参数下的核验值。
+
+官方流程：[Sealos 创建单容器应用](https://sealos.io/docs/guides/app-deploy/first-deploy/)。本项目使用上表的 8000 端口。
+
+## 4. 更新与回滚
+
+1. 修改代码、参数默认值或模型后，提交并推送至 GitHub 的 `main`。
+2. 等 Actions 通过，查看流水线摘要中的 `sha-xxxxxxx` 镜像标签。
+3. 在 Sealos 修改镜像为该标签并重新部署。使用固定提交标签便于确认实际运行版本。
+4. 回滚时填入上一版本的 `sha-xxxxxxx` 标签并部署。
+
+情景数据保存在浏览器的当前站点存储中。更换部署域名或电脑前，在参数管理中导出 JSON；新站点导入后即可重新计算。
+
+## 常见问题
+
+- **ImagePullBackOff / 未授权**：检查镜像地址、标签和 GHCR 包的 Public 设置。
+- **容器运行但网页打不开**：检查映射的容器端口是否为 8000，以及公网访问是否已开启。
+- **参数修改后曲线未变**：点击“运行仿真”，页面只将成功运行的结果用于显示、保存和结果导出。
+- **运行提示参数无效**：按错误消息调整对应参数；例如均价上限低于下限或断面潮流超过限额时，模型会返回具体说明。
