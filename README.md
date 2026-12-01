@@ -59,7 +59,7 @@ ghcr.io/windeer83/guangdong-power-market-simulator:latest
 docker compose up --build -d
 ```
 
-Sealos 配置：容器端口 **8000**，启用公网访问，启动命令和环境变量保持空白；无需数据库与持久化磁盘。首次发布后确认 GHCR 包已设为 Public，才能匿名拉取。完整步骤见 **[Sealos 部署说明](docs/DEPLOY_SEALOS.md)**。
+Sealos 配置：容器端口 **8000**，启用公网访问，启动命令和环境变量保持空白；无需数据库与持久化磁盘。当前镜像已验证可以匿名拉取，无需镜像凭据。完整步骤见 **[Sealos 部署说明](docs/DEPLOY_SEALOS.md)**。
 
 ## 验证
 

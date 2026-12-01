@@ -10,7 +10,9 @@
 ghcr.io/windeer83/guangdong-power-market-simulator:latest
 ```
 
-## 2. 首次设置 GHCR 包的可见性
+## 2. 镜像访问
+
+本项目的 `latest` 镜像已于 2026-12-01 通过匿名拉取验证，可直接进入下一步，无需镜像凭据。首个已验证的固定版本标签为 `sha-bbddbf2`。以下可见性设置供将来新建容器包或排查未授权错误时使用。
 
 GitHub 的代码仓库可见性和容器包可见性分别管理。GHCR 第一次发布的包默认可能为 Private；代码公开后仍需确认包设置。
 
