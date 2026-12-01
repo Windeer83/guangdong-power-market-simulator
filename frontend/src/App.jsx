@@ -22,7 +22,7 @@ const NAV = [
     label: "价格传导分析",
     icon: "chart",
     title: "价格传导分析",
-    description: "看清影响因素、计算公式与传导过程，逐项核对价格形成",
+    description: "在一张图中逐层查看价格影响因素，单击查看公式，双击展开依赖",
   },
   {
     id: "workbench",
@@ -338,7 +338,7 @@ export default function App() {
             <p>{currentNav.description}</p>
           </div>
           <div className="heading-actions">
-            {["workbench", "transmission"].includes(page) && (
+            {page === "workbench" && (
               <button
                 className="button"
                 onClick={exportResults}
@@ -417,6 +417,7 @@ export default function App() {
           <>
             {page === "transmission" && (
               <Transmission
+                error={error}
                 {...{
                   model,
                   result,

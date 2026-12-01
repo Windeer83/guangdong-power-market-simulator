@@ -1,167 +1,224 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import Icon from "./Icon.jsx";
 import { unit } from "../lib.js";
 import {
+  FACTOR_ROOT,
+  GRAPH_SIZE,
   MECHANISMS,
   SHORT_NAMES,
   deltaText,
+  layoutFactors,
   nodeValue,
-  routeEdges,
   valueText,
 } from "../transmission.js";
 
 export default function TransmissionGraph({
-  route,
   index,
+  expanded,
   active,
-  neighborhood,
   result,
   baseline,
   at,
   onNode,
-  onEdge,
+  onExpand,
+  onReset,
+  onDismiss,
+  resetVersion,
 }) {
   const viewport = useRef(null),
-    [available, setAvailable] = useState(1200),
-    [zoom, setZoom] = useState(1);
+    timer = useRef(null),
+    anchor = useRef(null),
+    drag = useRef(null);
+  const [size, setSize] = useState({ width: 1200, height: 620 }),
+    [zoom, setZoom] = useState(1),
+    [dragging, setDragging] = useState(false);
+  const layout = useMemo(
+    () => layoutFactors(index, expanded),
+    [index, expanded],
+  );
+  const { nodeWidth, nodeHeight } = GRAPH_SIZE;
+  const width = Math.max(layout.width * zoom, size.width),
+    height = Math.max(layout.height * zoom, size.height);
+  const offsetX = (width / zoom - layout.width) / 2,
+    offsetY = (height / zoom - layout.height) / 2;
+  const positions = Object.fromEntries(
+    layout.nodes.map((n) => [
+      n.id,
+      { ...n, x: n.x + offsetX, y: n.y + offsetY },
+    ]),
+  );
   useEffect(() => {
-    const observer = new ResizeObserver((entries) =>
-      setAvailable(entries[0].contentRect.width),
+    const observer = new ResizeObserver(([entry]) =>
+      setSize({
+        width: entry.contentRect.width,
+        height: entry.contentRect.height,
+      }),
     );
     observer.observe(viewport.current);
-    return () => observer.disconnect();
+    const cancelClick = () => clearTimeout(timer.current);
+    window.addEventListener("scroll", cancelClick);
+    return () => {
+      observer.disconnect();
+      clearTimeout(timer.current);
+      window.removeEventListener("scroll", cancelClick);
+    };
   }, []);
-  let nodes, edges, headings;
-  if (neighborhood) {
-    const upstream = index.variables[active].dependencies,
-      downstream = index.dependents[active];
-    const count = Math.max(upstream.length, downstream.length, 1);
-    nodes = [
-      ...upstream.map((id, row) => ({ id, key: `${id}-in`, col: 0, row })),
-      { id: active, key: "focus", col: 1, row: (count - 1) / 2 },
-      ...downstream.map((id, row) => ({ id, key: `${id}-out`, col: 2, row })),
-    ];
-    edges = [
-      ...upstream.map((id) => ({
-        source: `${id}-in`,
-        target: "focus",
-        path: [id, active],
-      })),
-      ...downstream.map((id) => ({
-        source: "focus",
-        target: `${id}-out`,
-        path: [active, id],
-      })),
-    ];
-    headings = ["直接输入 / 上游因素", "当前节点", "直接使用此值的节点"];
-  } else {
-    nodes = route.nodes.map((n) => ({ ...n, key: n.id }));
-    edges = routeEdges(route, index).map((e) => ({
-      ...e,
-      source: e.from,
-      target: e.to,
-    }));
-    headings = route.headings;
-  }
-  const nodeWidth = neighborhood ? 230 : 166,
-    columnWidth = neighborhood ? 340 : 193;
-  nodes = nodes.map((n) => ({
-    ...n,
-    x: 22 + n.col * columnWidth,
-    y: 55 + n.row * 135,
-  }));
-  const byKey = Object.fromEntries(nodes.map((n) => [n.key, n]));
-  const width = Math.max(...nodes.map((n) => n.x)) + nodeWidth + 22;
-  const height = Math.max(...nodes.map((n) => n.y)) + 150;
-  const scale = Math.min(1, Math.max(0.88, available / width)) * zoom;
-  useEffect(() => {
-    if (neighborhood && viewport.current) {
-      const focus = nodes.find((n) => n.key === "focus");
-      viewport.current.scrollTop = Math.max(0, focus.y * scale - 180);
-      viewport.current.scrollLeft = Math.max(
-        0,
-        (focus.x + nodeWidth / 2) * scale - viewport.current.clientWidth / 2,
-      );
-    } else if (viewport.current) {
-      viewport.current.scrollTop = 0;
-      viewport.current.scrollLeft = 0;
+  useLayoutEffect(() => {
+    if (anchor.current) {
+      const n = positions[anchor.current.id];
+      if (n) {
+        viewport.current.scrollLeft = n.x * zoom - anchor.current.x;
+        viewport.current.scrollTop = n.y * zoom - anchor.current.y;
+      }
+      anchor.current = null;
     }
-  }, [neighborhood, active, route.id]);
+  }, [layout, zoom, size]);
+  useEffect(() => {
+    setZoom(1);
+    viewport.current.scrollTo({ left: 0, top: 0 });
+  }, [resetVersion]);
+  function expand(id, element) {
+    clearTimeout(timer.current);
+    const rect = element.getBoundingClientRect(),
+      view = viewport.current.getBoundingClientRect();
+    anchor.current = { id, x: rect.left - view.left, y: rect.top - view.top };
+    onExpand(id);
+  }
+  function select(id, event) {
+    clearTimeout(timer.current);
+    if (event.detail > 1) return;
+    const element = event.currentTarget,
+      rect = element.getBoundingClientRect().toJSON();
+    if (event.detail === 0) onNode(id, rect, element);
+    else timer.current = setTimeout(() => onNode(id, rect, element), 230);
+  }
+  function startDrag(event) {
+    clearTimeout(timer.current);
+    if (event.button !== 0 || event.target.closest("button")) return;
+    onDismiss();
+    drag.current = {
+      x: event.clientX,
+      y: event.clientY,
+      left: viewport.current.scrollLeft,
+      top: viewport.current.scrollTop,
+    };
+    viewport.current.setPointerCapture(event.pointerId);
+    setDragging(true);
+  }
   return (
     <>
-      <div className="map-tools">
-        <div className="map-legend">
+      <div className="factor-map-toolbar">
+        <div className="factor-map-legend">
           <span>
             <i className="legend-input" />
             输入参数
           </span>
           <span>
             <i className="legend-derived" />
-            计算节点
+            计算因素
           </span>
           <span>
             <i className="legend-stock" />
-            动态存量
+            签约状态
           </span>
-          <span className="legend-edge">虚线可展开中间步骤</span>
         </div>
-        <div className="map-zoom">
-          <button
-            aria-label="缩小传导图"
-            onClick={() => setZoom((z) => Math.max(0.5, z - 0.15))}
-          >
-            −
+        <div className="factor-map-controls">
+          <button className="map-reset" onClick={onReset}>
+            <Icon name="reset" size={13} />
+            收起展开
           </button>
-          <span>{Math.round(scale * 100)}%</span>
-          <button
-            aria-label="放大传导图"
-            onClick={() => setZoom((z) => Math.min(1.8, z + 0.15))}
-          >
-            +
-          </button>
-          <button
-            className="fit-map"
-            onClick={() =>
-              setZoom(
-                available /
-                  width /
-                  Math.min(1, Math.max(0.88, available / width)),
-              )
-            }
-          >
-            适应全图
-          </button>
+          <div className="map-zoom">
+            <button
+              aria-label="缩小因素图"
+              onClick={() => {
+                onDismiss();
+                setZoom((z) => Math.max(0.05, z - 0.15));
+              }}
+            >
+              −
+            </button>
+            <span>{Math.round(zoom * 100)}%</span>
+            <button
+              aria-label="放大因素图"
+              onClick={() => {
+                onDismiss();
+                setZoom((z) => Math.min(2, z + 0.15));
+              }}
+            >
+              +
+            </button>
+            <button
+              className="fit-map"
+              onClick={() => {
+                onDismiss();
+                setZoom(
+                  Math.max(
+                    0.05,
+                    Math.min(
+                      size.width / layout.width,
+                      size.height / layout.height,
+                      1,
+                    ),
+                  ),
+                );
+              }}
+            >
+              适应全图
+            </button>
+          </div>
         </div>
       </div>
       <div
-        className="transmission-viewport"
+        className={`factor-viewport ${dragging ? "dragging" : ""}`}
         ref={viewport}
         tabIndex={0}
-        aria-label="价格传导图，可滚动并点选节点"
+        aria-label="价格影响因素图，可拖动空白区域或滚动查看"
+        onScroll={() => {
+          clearTimeout(timer.current);
+          onDismiss();
+        }}
+        onPointerDown={startDrag}
+        onPointerMove={(event) => {
+          if (drag.current) {
+            viewport.current.scrollLeft =
+              drag.current.left + drag.current.x - event.clientX;
+            viewport.current.scrollTop =
+              drag.current.top + drag.current.y - event.clientY;
+          }
+        }}
+        onPointerUp={() => {
+          drag.current = null;
+          setDragging(false);
+        }}
+        onPointerCancel={() => {
+          drag.current = null;
+          setDragging(false);
+        }}
       >
-        <div style={{ width: width * scale, height: height * scale }}>
+        <div style={{ width, height }}>
           <div
-            className="transmission-canvas"
-            style={{ width, height, transform: `scale(${scale})` }}
+            className="factor-canvas"
+            style={{
+              width: width / zoom,
+              height: height / zoom,
+              transform: `scale(${zoom})`,
+            }}
           >
-            {headings.map((label, col) => (
-              <div
-                className="map-column-title"
-                key={label}
-                style={{ left: 22 + col * columnWidth, width: nodeWidth }}
-              >
-                <span>{String(col + 1).padStart(2, "0")}</span>
-                {label}
-              </div>
-            ))}
             <svg
-              className="map-connections"
-              width={width}
-              height={height}
-              aria-label="节点之间的公式依赖"
+              className="factor-connections"
+              width={width / zoom}
+              height={height / zoom}
+              aria-label="实际公式依赖连线"
             >
               <defs>
                 <marker
-                  id="arrow-normal"
+                  id="factor-arrow"
                   viewBox="0 0 10 10"
                   refX="9"
                   refY="5"
@@ -169,10 +226,10 @@ export default function TransmissionGraph({
                   markerHeight="6"
                   orient="auto-start-reverse"
                 >
-                  <path d="M 0 0 L 10 5 L 0 10 z" fill="#94aac5" />
+                  <path d="M 0 0 L 10 5 L 0 10 z" fill="#9db1cb" />
                 </marker>
                 <marker
-                  id="arrow-selected"
+                  id="factor-arrow-active"
                   viewBox="0 0 10 10"
                   refX="9"
                   refY="5"
@@ -180,106 +237,115 @@ export default function TransmissionGraph({
                   markerHeight="6"
                   orient="auto-start-reverse"
                 >
-                  <path d="M 0 0 L 10 5 L 0 10 z" fill="#2b71ce" />
+                  <path d="M 0 0 L 10 5 L 0 10 z" fill="#3278cd" />
                 </marker>
               </defs>
-              {edges.map((edge, i) => {
-                const a = byKey[edge.source],
-                  b = byKey[edge.target],
-                  backward = b.col <= a.col;
+              {layout.edges.map(({ source, target }) => {
+                const a = positions[source],
+                  b = positions[target],
+                  forward = b.x > a.x,
+                  selected = source === active || target === active;
                 const sx = a.x + nodeWidth,
-                  sy = a.y + 55,
+                  sy = a.y + nodeHeight / 2,
                   tx = b.x - 3,
-                  ty = b.y + 55;
-                const bend = backward ? 72 : Math.max(16, (tx - sx) * 0.5);
-                const d = backward
-                  ? `M${a.x + nodeWidth / 2},${a.y + 112} C${a.x + nodeWidth / 2},${a.y + 160} ${b.x + nodeWidth / 2},${b.y + 160} ${b.x + nodeWidth / 2},${b.y + 114}`
-                  : `M${sx},${sy} C${sx + bend},${sy} ${tx - bend},${ty} ${tx},${ty}`;
-                const selected = edge.path.includes(active),
-                  collapsed = edge.path.length > 2;
+                  ty = b.y + nodeHeight / 2,
+                  bend = Math.max(30, (tx - sx) / 2);
+                const d = forward
+                  ? `M${sx},${sy} C${sx + bend},${sy} ${tx - bend},${ty} ${tx},${ty}`
+                  : b.x === a.x
+                    ? `M${a.x},${sy} C${a.x - 44},${sy} ${b.x - 44},${ty} ${b.x - 3},${ty}`
+                    : `M${a.x},${sy} C${a.x - 44},${sy} ${b.x + nodeWidth + 44},${ty} ${b.x + nodeWidth + 3},${ty}`;
                 return (
-                  <g
-                    key={`${edge.source}:${edge.target}:${i}`}
-                    className="map-edge"
-                    role="button"
-                    tabIndex={0}
-                    aria-label={`查看路径：${edge.path.map((id) => index.variables[id].name).join(" → ")}`}
-                    onClick={() => onEdge(edge.path)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        onEdge(edge.path);
-                      }
-                    }}
+                  <path
+                    key={`${source}:${target}`}
+                    d={d}
+                    className={selected ? "selected" : ""}
+                    stroke={selected ? "#3278cd" : "#b6c6d9"}
+                    strokeWidth={selected ? 2 : 1.4}
+                    fill="none"
+                    markerEnd={`url(#factor-arrow${selected ? "-active" : ""})`}
                   >
                     <title>
-                      {edge.path
-                        .map((id) => index.variables[id].name)
-                        .join(" → ")}
+                      {index.variables[source].name} →{" "}
+                      {index.variables[target].name}
                     </title>
-                    <path
-                      d={d}
-                      stroke="transparent"
-                      strokeWidth="15"
-                      fill="none"
-                    />
-                    <path
-                      d={d}
-                      className={selected ? "edge-selected" : ""}
-                      stroke={selected ? "#2b71ce" : "#b4c3d5"}
-                      strokeWidth={selected ? 2 : 1.3}
-                      strokeDasharray={collapsed ? "5 4" : undefined}
-                      fill="none"
-                      markerEnd={`url(#arrow-${selected ? "selected" : "normal"})`}
-                    />
-                    {collapsed && !backward && (
-                      <text
-                        x={(sx + tx) / 2}
-                        y={(sy + ty) / 2 - 8}
-                        textAnchor="middle"
-                      >
-                        +{edge.path.length - 2} 步
-                      </text>
-                    )}
-                  </g>
+                  </path>
                 );
               })}
             </svg>
-            {nodes.map((n) => {
+            {layout.nodes.map((n) => {
               const v = index.variables[n.id],
-                value = nodeValue(n.id, result, at),
-                before = nodeValue(n.id, baseline, at),
-                delta = value - before;
+                p = positions[n.id],
+                current = nodeValue(n.id, result, at),
+                delta = current - nodeValue(n.id, baseline, at);
               const kind =
-                v.type === "存量" ? "stock" : v.editable ? "input" : "derived";
+                v.type === "存量"
+                  ? "stock"
+                  : v.type === "参数"
+                    ? "input"
+                    : "derived";
+              const open = expanded.has(n.id),
+                count = v.dependencies.length;
+              const hidden = v.dependencies.filter(
+                (id) => !positions[id],
+              ).length;
               return (
                 <button
-                  key={n.key}
-                  type="button"
+                  key={n.id}
+                  className={`factor-node ${kind} ${n.id === FACTOR_ROOT ? "root" : ""} ${n.id === active ? "selected" : ""}`}
+                  style={{
+                    left: p.x,
+                    top: p.y,
+                    width: nodeWidth,
+                    height: nodeHeight,
+                  }}
                   data-testid={`node-${n.id}`}
-                  className={`transmission-node ${kind} ${n.id === active ? "selected" : ""} ${Math.abs(delta) > 1e-8 ? "has-change" : ""}`}
-                  style={{ left: n.x, top: n.y, width: nodeWidth }}
-                  onClick={() => onNode(n.id)}
-                  aria-label={`${v.name}，${valueText(value, v.units)} ${unit(v.units)}，查看公式`}
+                  data-node-id={n.id}
+                  aria-label={`${v.name}，单击查看公式，双击${open ? "收起" : "展开"}依赖`}
+                  aria-expanded={count ? open : undefined}
+                  aria-keyshortcuts="Shift+Enter"
+                  onClick={(e) => select(n.id, e)}
+                  onDoubleClick={(e) => expand(n.id, e.currentTarget)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && e.shiftKey) {
+                      e.preventDefault();
+                      expand(n.id, e.currentTarget);
+                    }
+                  }}
                 >
-                  <div className="node-title">
-                    <span>{SHORT_NAMES[n.id] || v.name}</span>
-                    <i title={v.type} />
+                  <div className="factor-node-title">
+                    <span title={v.name}>{SHORT_NAMES[n.id] || v.name}</span>
+                    <i />
                   </div>
-                  <div className="node-value">
-                    <b>{valueText(value, v.units)}</b>
+                  <div className="factor-node-value">
+                    <b>{valueText(current, v.units)}</b>
                     <small>{unit(v.units)}</small>
                   </div>
                   <div
-                    className={`node-delta ${delta > 1e-8 ? "positive" : delta < -1e-8 ? "negative" : ""}`}
+                    className={`factor-node-delta ${delta > 1e-8 ? "up" : delta < -1e-8 ? "down" : ""}`}
                   >
                     较基准 {deltaText(delta, v.units)}
                   </div>
-                  <div
-                    className="node-equation-preview"
-                    title={MECHANISMS[n.id] || v.equation}
-                  >
-                    {MECHANISMS[n.id] || v.equation.replaceAll('"', "")}
+                  <div className="factor-node-hint">
+                    <span title={MECHANISMS[n.id] || v.equation}>
+                      {MECHANISMS[n.id] ||
+                        (v.editable
+                          ? "可修改的情景输入"
+                          : v.equation.replaceAll('"', ""))}
+                    </span>
+                    {count > 0 ? (
+                      <b
+                        title={
+                          open
+                            ? "双击收起此节点依赖"
+                            : `双击展开 ${count} 个直接依赖`
+                        }
+                      >
+                        {open ? "−" : `+${hidden || count}`}
+                      </b>
+                    ) : (
+                      <small>输入</small>
+                    )}
                   </div>
                 </button>
               );
@@ -287,8 +353,15 @@ export default function TransmissionGraph({
           </div>
         </div>
       </div>
-      <div className="map-instruction">
-        点选节点查看公式、数值代入和全部上下游；点选连线展开完整路径。节点差值均与同一时点的基准情景比较。
+      <div className="factor-map-foot">
+        <span>
+          <b>单击</b> 查看公式 · <b>双击</b> 展开 / 收起依赖 ·
+          拖动空白区域移动图
+        </span>
+        <span>
+          已显示 {layout.nodes.length} / {Object.keys(index.variables).length}{" "}
+          个节点
+        </span>
       </div>
     </>
   );

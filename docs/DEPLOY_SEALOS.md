@@ -2,7 +2,7 @@
 
 ## 1. 确认 GitHub 镜像已发布
 
-打开仓库的 [Actions](https://github.com/Windeer83/guangdong-power-market-simulator/actions)，确认最新的 **Test and publish container** 为绿色。流水线已包含 Python 测试、镜像构建、实际容器启动和仿真接口检查。
+打开仓库的 [Actions](https://github.com/Windeer83/guangdong-power-market-simulator/actions)，确认最新的 **Test and publish container** 为绿色。流水线已包含 Python 数值测试、因素图范围与展开测试、镜像构建、实际容器启动和仿真接口检查。
 
 镜像地址：
 
@@ -12,7 +12,7 @@ ghcr.io/windeer83/guangdong-power-market-simulator:latest
 
 ## 2. 镜像访问
 
-本项目的 `latest` 镜像已于 2026-12-01 通过匿名拉取验证，可直接进入下一步，无需镜像凭据。首个已验证的固定版本标签为 `sha-bbddbf2`。以下可见性设置供将来新建容器包或排查未授权错误时使用。
+本项目的 `latest` 镜像已于 2026-12-01 通过匿名拉取验证，可直接进入下一步，无需镜像凭据。每次发布的固定版本标签为 `sha-<7位提交号>`，可在 Actions 运行结果中查看。以下可见性设置供将来新建容器包或排查未授权错误时使用。
 
 GitHub 的代码仓库可见性和容器包可见性分别管理。GHCR 第一次发布的包默认可能为 Private；代码公开后仍需确认包设置。
 
@@ -42,7 +42,7 @@ GitHub 的代码仓库可见性和容器包可见性分别管理。GHCR 第一�
 
 如果所在区域提供 GitHub/GHCR 镜像加速，按 Sealos 控制台的实际提示使用；保留镜像仓库路径和版本标签。加速地址取自控制台，不使用未经核实的第三方镜像域名。
 
-部署后打开 Sealos 分配的公网域名，确认首页显示基准情景 **484.69 元/MWh**。选择“煤价上涨”并点击“运行仿真”，应显示 **507.86 元/MWh**。这两项是演示参数下的核验值。
+部署后打开 Sealos 分配的公网域名，确认首页为一张价格影响因素图，期末基准潜在议价价格为 **484.20 元/MWh**。点击“煤价上涨”后自动计算，期末潜在议价价格应为 **507.38 元/MWh**。单击节点可原地查看公式，双击展开依赖。
 
 官方流程：[Sealos 创建单容器应用](https://sealos.io/docs/guides/app-deploy/first-deploy/)。本项目使用上表的 8000 端口。
 

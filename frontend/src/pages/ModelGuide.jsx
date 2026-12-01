@@ -19,7 +19,7 @@ export default function ModelGuide({ model }) {
     <>
       <section className="panel model-overview">
         <div className="panel-title">
-          <h2>价格形成与动态反馈</h2>
+          <h2>价格影响因素与计算关系</h2>
           <span className="model-version">
             v12 · {model.variable_count} 变量 · {model.stock_count} 存量
           </span>
@@ -45,16 +45,10 @@ export default function ModelGuide({ model }) {
           </div>
           <Icon name="arrow" size={24} />
           <div className="flow-core">
-            <span>潜在议价价格</span>
-            <b>3 类价格状态</b>
-            <small>双边 / 挂牌 / 集中竞争</small>
-            <i>价格差额 → 渐进调整</i>
-          </div>
-          <Icon name="arrow" size={24} />
-          <div className="flow-output">
-            <Icon name="chart" size={27} />
-            <b>年度综合成交价格</b>
-            <small>品种限价 · 有效电量加权</small>
+            <span>因素共同作用</span>
+            <b>潜在议价价格</b>
+            <small>基准截距 + 成本 + 供需 + 风险 + 议价</small>
+            <i>首页单击查看公式 · 双击展开依赖</i>
           </div>
         </div>
         <div className="feedback-strip">

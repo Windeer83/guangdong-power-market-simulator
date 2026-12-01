@@ -1,21 +1,13 @@
 import { fmt } from "./lib.js";
 
+export const FACTOR_ROOT = "MODEL";
+export const CORE_FACTORS = ["C_MIX", "RE", "RISK", "BEHAV", FACTOR_ROOT];
 export const SHORT_NAMES = {
   C_MIX: "综合供电成本",
   RE: "年度电量供需比",
   RISK: "峰时与曲线风险",
   BEHAV: "预期与市场议价",
   MODEL: "潜在议价价格",
-  TARGET: "综合成交价格",
-  RATEPB: "双边价格调整率",
-  RATEPL: "挂牌价格调整率",
-  RATEPC: "竞争价格调整率",
-  STATEB: "双边议价状态",
-  STATEL: "挂牌议价状态",
-  STATEC: "竞争议价状态",
-  PVB: "双边成交均价",
-  PVL: "挂牌成交均价",
-  PVC: "竞争成交均价",
   P_COAL: "到厂煤价",
   C_COAL: "煤电供电成本",
   NF_COAL: "煤电非燃料成本",
@@ -43,11 +35,6 @@ export const SHORT_NAMES = {
   RATE1: "1 月补签速率",
   NEW1: "1 月累计新增合约",
   SIGNED1: "1 月考核已有合约",
-  WB: "双边有效统计电量",
-  WL: "挂牌有效统计电量",
-  WC: "竞争有效持仓电量",
-  WEIGHT: "有效统计电量合计",
-  PK: "双边统计均价",
 };
 export const MECHANISMS = {
   P_COAL: "起始煤价 + 指定时点的阶跃变化",
@@ -60,16 +47,6 @@ export const MECHANISMS = {
   RISK: "余度不足风险项 + 合约曲线偏差项",
   BEHAV: "现货预期项 + 待签需求项 + 集中度项",
   MODEL: "截距 + 成本项 + 供需项 + 风险项 + 议价项",
-  TARGET: "三类成交均价按有效统计电量加权",
-  RATEPB: "（议价目标 + 品种偏移 − 当前状态）÷ 调整时间",
-  RATEPL: "（议价目标 + 品种偏移 − 当前状态）÷ 调整时间",
-  RATEPC: "（议价目标 + 品种偏移 − 当前状态）÷ 调整时间",
-  STATEB: "从初始价格逐步积分双边价格调整率",
-  STATEL: "从初始价格逐步积分挂牌价格调整率",
-  STATEC: "从初始价格逐步积分竞争价格调整率",
-  PVB: "将双边议价状态限制在合同均价上下限内",
-  PVL: "将挂牌议价状态限制在合同均价上下限内",
-  PVC: "将竞争议价状态限制在合同均价上下限内",
   MARGIN: "（可兑现供给 + 响应 − 负荷）÷ 负荷",
   CURVE: "各曲线块合约偏差绝对值之和 ÷ 预计需求",
   Q_PENDING: "12 个履约月份的待签电量合计",
@@ -79,227 +56,7 @@ export const MECHANISMS = {
   NEW1: "从 0 开始逐步积分本月补签速率",
   SIGNED1: "考核口径原有合约 + 累计新增合约",
   INITIAL_ROOM: "将交易起点的可用额度锁定，后续保持不变",
-  WB: "按同集团与非同集团统计系数调整双边计划量",
-  WL: "取挂牌计划成交电量",
-  WC: "先跨场次净额合计，再取绝对值并除以 2",
 };
-const points = (rows) => rows.map(([id, col, row]) => ({ id, col, row }));
-export const ROUTES = [
-  {
-    id: "overview",
-    title: "价格形成总览",
-    description:
-      "四类影响先形成议价目标，再经逐步调整、合同限价和电量加权形成价格。",
-    headings: [
-      "影响因素",
-      "议价目标",
-      "变化率",
-      "价格状态",
-      "合同限价",
-      "综合成交",
-    ],
-    nodes: points([
-      ["C_MIX", 0, 0],
-      ["RE", 0, 1],
-      ["RISK", 0, 2],
-      ["BEHAV", 0, 3],
-      ["MODEL", 1, 1.5],
-      ["RATEPB", 2, 0.5],
-      ["RATEPL", 2, 1.5],
-      ["RATEPC", 2, 2.5],
-      ["STATEB", 3, 0.5],
-      ["STATEL", 3, 1.5],
-      ["STATEC", 3, 2.5],
-      ["PVB", 4, 0.5],
-      ["PVL", 4, 1.5],
-      ["PVC", 4, 2.5],
-      ["TARGET", 5, 1.5],
-    ]),
-    chains: [
-      ["C_MIX", "MODEL", "RATEPB", "STATEB", "PVB", "TARGET"],
-      ["RE", "MODEL", "RATEPL", "STATEL", "PVL", "TARGET"],
-      ["RISK", "MODEL", "RATEPC", "STATEC", "PVC", "TARGET"],
-      ["BEHAV", "MODEL"],
-    ],
-  },
-  {
-    id: "cost",
-    title: "供电成本路径",
-    description:
-      "煤价先改变煤电成本，再按电源结构加权；成本相对参考值的偏离经传导系数进入议价目标。",
-    headings: [
-      "燃料与生产投入",
-      "电源成本",
-      "固定成本权重",
-      "议价目标",
-      "价格状态",
-      "综合成交",
-    ],
-    nodes: points([
-      ["P_COAL", 0, 0],
-      ["B_COAL", 0, 1],
-      ["NF_COAL", 0, 2],
-      ["C_COAL", 1, 0],
-      ["C_GAS", 1, 1],
-      ["C_REST", 1, 2],
-      ["C_MIX", 2, 0.6],
-      ["A_COAL", 2, 2],
-      ["MODEL", 3, 0.6],
-      ["BC", 3, 2],
-      ["STATEB", 4, 0.6],
-      ["TARGET", 5, 0.6],
-    ]),
-    chains: [
-      ["P_COAL", "C_COAL", "C_MIX", "MODEL", "STATEB", "TARGET"],
-      ["B_COAL", "C_COAL"],
-      ["NF_COAL", "C_COAL"],
-      ["C_GAS", "C_MIX"],
-      ["C_REST", "C_MIX"],
-      ["A_COAL", "C_MIX"],
-      ["BC", "MODEL"],
-    ],
-  },
-  {
-    id: "supply",
-    title: "年度供需路径",
-    description:
-      "可供能力、净受电与储能净量形成供给；需求折算到网侧后，供需比以倒数形式进入价格。",
-    headings: [
-      "年度供需输入",
-      "网侧口径",
-      "供需程度",
-      "价格传导",
-      "议价状态",
-      "综合成交",
-    ],
-    nodes: points([
-      ["E_PROV", 0, 0],
-      ["E_IMPORT", 0, 1],
-      ["E_STORE", 0, 2],
-      ["E_END", 0, 3],
-      ["E_GRID", 1, 3],
-      ["RE", 2, 1.2],
-      ["BS", 2, 2.7],
-      ["MODEL", 3, 1.2],
-      ["STATEB", 4, 1.2],
-      ["TARGET", 5, 1.2],
-    ]),
-    chains: [
-      ["E_PROV", "RE", "MODEL", "STATEB", "TARGET"],
-      ["E_IMPORT", "RE"],
-      ["E_STORE", "RE"],
-      ["E_END", "E_GRID", "RE"],
-      ["BS", "MODEL"],
-    ],
-  },
-  {
-    id: "risk",
-    title: "峰时与曲线风险",
-    description:
-      "最低峰时余度和拟签曲线偏差分别乘以风险系数，共同形成风险价格项。",
-    headings: [
-      "可兑现能力与需求",
-      "风险度量",
-      "风险价格项",
-      "议价目标",
-      "价格状态",
-      "综合成交",
-    ],
-    nodes: points([
-      ["F_PEAK", 0, 0],
-      ["DR_POWER", 0, 1],
-      ["L_PEAK", 0, 2],
-      ["CONT1", 0, 3],
-      ["MARGIN", 1, 0.7],
-      ["CURVE", 1, 2.5],
-      ["RISK", 2, 1.3],
-      ["MODEL", 3, 1.3],
-      ["STATEB", 4, 1.3],
-      ["TARGET", 5, 1.3],
-    ]),
-    chains: [
-      ["F_PEAK", "MARGIN", "RISK", "MODEL", "STATEB", "TARGET"],
-      ["DR_POWER", "MARGIN"],
-      ["L_PEAK", "MARGIN"],
-      ["CONT1", "CURVE", "RISK"],
-    ],
-  },
-  {
-    id: "signing",
-    title: "议价与签约反馈",
-    description:
-      "以 1 月展开补签反馈；12 个月待签量汇总后影响议价，现货预期和集中度共同进入市场价格项。",
-    headings: [
-      "单月签约反馈",
-      "补签过程",
-      "年度待签压力",
-      "市场议价",
-      "议价目标",
-      "成交结果",
-    ],
-    nodes: points([
-      ["GAP1", 0, 0],
-      ["SIGNED1", 0, 2],
-      ["RATE1", 1, 0],
-      ["NEW1", 1, 2],
-      ["Q_PENDING", 2, 0],
-      ["Q_PRESSURE", 2, 1.5],
-      ["MU", 2, 3],
-      ["BEHAV", 3, 1.5],
-      ["HHI", 3, 3],
-      ["MODEL", 4, 1.5],
-      ["TARGET", 5, 1.5],
-    ]),
-    chains: [
-      ["GAP1", "RATE1", "NEW1", "SIGNED1", "GAP1"],
-      ["GAP1", "Q_PENDING", "Q_PRESSURE", "BEHAV", "MODEL", "TARGET"],
-      ["MU", "BEHAV"],
-      ["HHI", "BEHAV"],
-    ],
-  },
-  {
-    id: "settlement",
-    title: "限价与成交加权",
-    description:
-      "三个品种分别限价，再按有效统计电量加权；同集团系数和反向交易会改变统计权重。",
-    headings: [
-      "议价状态",
-      "合同均价边界",
-      "限价结果",
-      "有效统计电量",
-      "加权输入",
-      "最终价格",
-    ],
-    nodes: points([
-      ["STATEB", 0, 0],
-      ["STATEL", 0, 1.5],
-      ["STATEC", 0, 3],
-      ["PRICE_HI", 1, 0.5],
-      ["PRICE_LO", 1, 2.5],
-      ["PVB", 2, 0],
-      ["PVL", 2, 1.5],
-      ["PVC", 2, 3],
-      ["WB", 3, 0],
-      ["WL", 3, 1.5],
-      ["WC", 3, 3],
-      ["WEIGHT", 4, 2.5],
-      ["TARGET", 5, 1.5],
-    ]),
-    chains: [
-      ["STATEB", "PVB", "TARGET"],
-      ["STATEL", "PVL", "TARGET"],
-      ["STATEC", "PVC", "TARGET"],
-      ["PRICE_HI", "PVB"],
-      ["PRICE_LO", "PVB"],
-      ["WB", "WEIGHT", "TARGET"],
-      ["WL", "WEIGHT"],
-      ["WC", "WEIGHT"],
-      ["WB", "TARGET"],
-      ["WL", "TARGET"],
-      ["WC", "TARGET"],
-    ],
-  },
-];
 
 export function modelIndex(model) {
   const variables = Object.fromEntries(model.variables.map((v) => [v.id, v]));
@@ -313,7 +70,43 @@ export function modelIndex(model) {
     byName: Object.fromEntries(model.variables.map((v) => [v.name, v.id])),
   };
 }
+
+// The factor graph contains only the potential price's upstream dependency closure.
+// Visiting each ID once also handles the monthly signing feedback cycles.
+export function factorIndex(model) {
+  const full = modelIndex(model),
+    allowed = new Set(),
+    pending = [FACTOR_ROOT];
+  while (pending.length) {
+    const id = pending.pop();
+    if (allowed.has(id) || !full.variables[id]) continue;
+    allowed.add(id);
+    pending.push(...full.variables[id].dependencies);
+  }
+  return modelIndex({
+    variables: model.variables.filter((v) => allowed.has(v.id)),
+  });
+}
+
+export function visibleFactors(index, expanded) {
+  const visible = new Set(CORE_FACTORS.filter((id) => index.variables[id]));
+  const queue = [...visible];
+  for (let i = 0; i < queue.length; i++) {
+    const id = queue[i];
+    if (!expanded.has(id)) continue;
+    for (const dependency of index.variables[id].dependencies) {
+      if (!visible.has(dependency)) {
+        visible.add(dependency);
+        queue.push(dependency);
+      }
+    }
+  }
+  return visible;
+}
+
 export function findPath(from, to, index) {
+  if (!index.variables[from] || !index.variables[to]) return [];
+  if (from === to) return [from];
   const queue = [[from]],
     seen = new Set([from]);
   for (let i = 0; i < queue.length; i++) {
@@ -328,17 +121,78 @@ export function findPath(from, to, index) {
   }
   return [];
 }
-export function routeEdges(route, index) {
-  const pairs = new Map();
-  route.chains.forEach((chain) =>
-    chain.slice(1).forEach((to, i) => {
-      const from = chain[i],
-        path = findPath(from, to, index);
-      if (path.length) pairs.set(`${from}:${to}`, { from, to, path });
-    }),
-  );
-  return [...pairs.values()];
+
+export function revealFactor(id, index, expanded) {
+  const next = new Set(expanded);
+  const visible = visibleFactors(index, expanded);
+  if (visible.has(id)) return next;
+  for (const parent of findPath(id, FACTOR_ROOT, index).slice(1)) {
+    next.add(parent);
+    if (visible.has(parent)) break;
+  }
+  return next;
 }
+
+export const GRAPH_SIZE = {
+  nodeWidth: 208,
+  nodeHeight: 124,
+  column: 290,
+  row: 146,
+  padding: 26,
+};
+export function layoutFactors(index, expanded) {
+  const visible = visibleFactors(index, expanded),
+    depth = new Map([[FACTOR_ROOT, 0]]),
+    queue = [FACTOR_ROOT];
+  for (let i = 0; i < queue.length; i++) {
+    const id = queue[i];
+    for (const dep of index.variables[id].dependencies) {
+      if (visible.has(dep) && !depth.has(dep)) {
+        depth.set(dep, depth.get(id) + 1);
+        queue.push(dep);
+      }
+    }
+  }
+  const groups = [];
+  for (const id of visible) (groups[depth.get(id)] ??= []).push(id);
+  const maxDepth = groups.length - 1,
+    maxRows = Math.max(...groups.map((g) => g.length));
+  const { nodeWidth, nodeHeight, column, row, padding } = GRAPH_SIZE;
+  const height = Math.max(550, padding * 2 + nodeHeight + (maxRows - 1) * row);
+  const positions = new Map(),
+    order = new Map([...visible].map((id, i) => [id, i]));
+  groups.forEach((ids, level) => {
+    const center = (id) => {
+      const parents = index.dependents[id].filter((p) => positions.has(p));
+      return parents.length
+        ? parents.reduce((sum, p) => sum + positions.get(p).y, 0) /
+            parents.length
+        : height / 2;
+    };
+    ids.sort((a, b) => center(a) - center(b) || order.get(a) - order.get(b));
+    const start = (height - (ids.length - 1) * row - nodeHeight) / 2;
+    ids.forEach((id, i) =>
+      positions.set(id, {
+        id,
+        depth: level,
+        x: padding + (maxDepth - level) * column,
+        y: start + i * row,
+      }),
+    );
+  });
+  const edges = [];
+  for (const target of visible)
+    for (const source of index.variables[target].dependencies) {
+      if (visible.has(source)) edges.push({ source, target });
+    }
+  return {
+    nodes: [...positions.values()],
+    edges,
+    width: padding * 2 + nodeWidth + maxDepth * column,
+    height,
+  };
+}
+
 export function nodeValue(id, result, at) {
   if (id === "INITIAL TIME") return 0;
   if (id === "FINAL TIME") return result.duration;
@@ -351,14 +205,13 @@ export function valueText(value, units = "") {
   return fmt(value, units === "Dmnl" ? 4 : Math.abs(value) >= 1000000 ? 0 : 2);
 }
 export const deltaText = (delta, units = "") =>
-  `${delta > 0 ? "+" : ""}${valueText(Math.abs(delta) < 1e-9 ? 0 : delta, units)}`;
+  `${delta > 1e-9 ? "+" : ""}${valueText(Math.abs(delta) < 1e-9 ? 0 : delta, units)}`;
 const numberText = (v) =>
   Number.isFinite(v)
     ? fmt(v, Math.abs(v) < 1 ? 6 : 4)
         .replace(/(\.\d*?)0+$/, "$1")
         .replace(/\.$/, "")
     : "—";
-
 export function calculationTrace(variable, result, at, index) {
   const equation = variable.equation;
   const substitute = (text, step) =>
@@ -386,16 +239,13 @@ export function calculationTrace(variable, result, at, index) {
     return {
       title: "仿真时间设置",
       text: `${variable.name} = ${answer}`,
-      note:
-        variable.id === "SAVEPER"
-          ? "原 Vensim 保存间隔；网页结果保留每一个计算步。"
-          : "采用本次运行的时间配置。",
+      note: "采用本次运行的时间配置。",
     };
   if (variable.editable || !variable.dependencies.length)
     return {
-      title: "外生输入",
+      title: "输入取值",
       text: `${variable.name} = ${answer}`,
-      note: `模型默认值 ${numberText(variable.default ?? Number(equation))}；本次输入由情景参数决定。`,
+      note: `模型默认值 ${numberText(variable.default ?? Number(equation))}；以当前运行的情景输入为准。`,
     };
   const frozen = equation.replace(/INITIAL\(("[^"]+")\)/g, (_, name) =>
     substitute(name, 0),
@@ -407,6 +257,30 @@ export function calculationTrace(variable, result, at, index) {
       ? "INITIAL 读取交易起点的值，后续时点保持锁定。"
       : equation.includes("STEP(")
         ? `当前交易推进时间为 ${result.rows[at].Time} 月；STEP 在设定时点及之后生效。`
-        : "所有输入来自同一情景、同一计算时点；显示数值经过舍入。",
+        : "输入来自同一情景和时点；显示数值经过舍入。",
+  };
+}
+
+export function factorSnapshot(index, result, baseline, at, expanded) {
+  const ids = Object.keys(index.variables);
+  return {
+    version: 1,
+    scope: "potential-price-factors",
+    root: FACTOR_ROOT,
+    name: result.name,
+    time: result.rows[at].Time,
+    time_step: result.time_step,
+    duration: result.duration,
+    parameters: Object.fromEntries(
+      Object.entries(result.parameters).filter(([id]) => index.variables[id]),
+    ),
+    values: Object.fromEntries(
+      ids.map((id) => [id, nodeValue(id, result, at)]),
+    ),
+    baseline: Object.fromEntries(
+      ids.map((id) => [id, nodeValue(id, baseline, at)]),
+    ),
+    visible_nodes: [...visibleFactors(index, expanded)],
+    variables: ids.map((id) => index.variables[id]),
   };
 }

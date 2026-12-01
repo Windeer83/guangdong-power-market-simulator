@@ -1,7 +1,7 @@
-import React from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Icon from "./Icon.jsx";
 import ParameterInput from "./ParameterInput.jsx";
-import LineChart from "./LineChart.jsx";
 import { unit } from "../lib.js";
 import {
   calculationTrace,
@@ -13,16 +13,10 @@ import {
 
 function Formula({ variable, index, onNode }) {
   return variable.equation.split(/("[^"]+")/g).map((part, i) => {
-    const name = part.startsWith('"') ? part.slice(1, -1) : null,
-      id = name ? index.byName[name] : null;
+    const id = part.startsWith('"') ? index.byName[part.slice(1, -1)] : null;
     return id ? (
-      <button
-        key={i}
-        className="formula-variable"
-        onClick={() => onNode(id)}
-        title={`查看 ${name}`}
-      >
-        {name}
+      <button key={i} className="formula-variable" onClick={() => onNode(id)}>
+        {part.slice(1, -1)}
       </button>
     ) : (
       <span key={i}>{part}</span>
@@ -31,7 +25,7 @@ function Formula({ variable, index, onNode }) {
 }
 
 export default function NodeInspector({
-  active,
+  selection,
   index,
   result,
   baseline,
@@ -40,190 +34,209 @@ export default function NodeInspector({
   onNode,
   onParameter,
   onRun,
-  onNeighborhood,
-  onBack,
+  onExpand,
+  onClose,
   busy,
   dirty,
+  expanded,
+  error,
 }) {
-  const v = index.variables[active],
-    current = nodeValue(active, result, at),
-    base = nodeValue(active, baseline, at);
-  const trace = calculationTrace(v, result, at, index);
+  const panel = useRef(null),
+    [position, setPosition] = useState({
+      left: 16,
+      top: 88,
+      visibility: "hidden",
+    });
+  const id = selection.id,
+    v = index.variables[id],
+    current = nodeValue(id, result, at),
+    base = nodeValue(id, baseline, at),
+    trace = calculationTrace(v, result, at, index);
   const source = v.comment
     .split("\n")
     .filter((s) => /^(来源[：:]|《|\d{4}[-年])/.test(s));
-  const sourceSummary = v.comment
+  const summary = v.comment
     .split("\n")
     .find((s) => s.trim() && !s.startsWith("["));
-  const relationships = [
-    ["直接输入因素", v.dependencies],
-    ["该节点传导到", index.dependents[active]],
-  ];
-  return (
-    <section className="panel node-inspector" aria-label="节点计算详情">
-      <div className="panel-title">
-        <h2>节点计算详情</h2>
-        <button className="text-button" onClick={onBack}>
-          返回传导图 ↑
-        </button>
-      </div>
-      <div className="inspector-heading">
+  useLayoutEffect(() => {
+    function place() {
+      const margin = 16,
+        width = Math.min(460, window.innerWidth - 2 * margin),
+        rect = selection.anchor;
+      const actualHeight = panel.current.getBoundingClientRect().height;
+      let left = rect.right + 12;
+      if (left + width > window.innerWidth - margin)
+        left = rect.left - width - 12;
+      if (left < margin)
+        left = Math.max(margin, (window.innerWidth - width) / 2);
+      const top = Math.max(
+        84,
+        Math.min(rect.top, window.innerHeight - actualHeight - margin),
+      );
+      setPosition({ left, top, width, visibility: "visible" });
+    }
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [selection.anchor, id]);
+  useEffect(() => {
+    function closeKey(e) {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        onClose();
+        selection.origin?.focus({ preventScroll: true });
+      }
+    }
+    function outside(e) {
+      if (
+        !panel.current?.contains(e.target) &&
+        !e.target.closest(".factor-node, .node-search, .potential-value-button")
+      )
+        onClose();
+    }
+    document.addEventListener("keydown", closeKey);
+    document.addEventListener("pointerdown", outside);
+    window.addEventListener("scroll", onClose);
+    return () => {
+      document.removeEventListener("keydown", closeKey);
+      document.removeEventListener("pointerdown", outside);
+      window.removeEventListener("scroll", onClose);
+    };
+  }, [onClose, selection.origin]);
+  return createPortal(
+    <section
+      ref={panel}
+      className="node-popover"
+      style={position}
+      role="dialog"
+      aria-modal="false"
+      aria-label={`${v.name}的公式`}
+    >
+      <header className="node-popover-heading">
         <div>
-          <span
-            className={`node-kind-label ${v.type === "存量" ? "stock" : ""}`}
-          >
-            {v.type}
+          <span>
+            {v.group} · {id}
           </span>
-          <span className="inspector-group">
-            {v.group} · {active}
-          </span>
-          <h3>{v.name}</h3>
-          <p>
-            {MECHANISMS[active] ||
-              (v.editable
-                ? "外部输入进入模型，数值可在此修改并重新仿真。"
-                : "由下列公式及其输入因素计算。")}
-          </p>
+          <h2>{v.name}</h2>
         </div>
-        <div className="inspector-value">
-          <strong data-testid="inspector-current">
-            {valueText(current, v.units)}
-          </strong>
-          <span>{unit(v.units)}</span>
-          <small>
+        <button
+          className="icon-button"
+          onClick={onClose}
+          aria-label="关闭节点公式"
+        >
+          <Icon name="close" size={17} />
+        </button>
+      </header>
+      <div className="node-popover-scroll">
+        <div className="popover-metric">
+          <div>
+            <strong data-testid="inspector-current">
+              {valueText(current, v.units)}
+            </strong>
+            <small>{unit(v.units)}</small>
+          </div>
+          <span>
+            {v.type} · 第 {result.rows[at].Time} 月
+          </span>
+          <p>
             基准 {valueText(base, v.units)} · 变化{" "}
             {deltaText(current - base, v.units)}
-          </small>
+          </p>
         </div>
-      </div>
-      <div className="inspector-grid">
-        <div className="inspector-main">
-          <div className="formula-section">
+        <p className="node-mechanism">
+          {MECHANISMS[id] ||
+            (v.editable
+              ? "情景输入，可修改后重新计算。"
+              : "由以下公式及输入因素计算。")}
+        </p>
+        <div className="popover-section">
+          <div className="section-caption">
+            计算公式<span>点击变量继续查看</span>
+          </div>
+          <div className="live-formula" data-testid="node-formula">
+            <Formula variable={v} index={index} onNode={onNode} />
+          </div>
+        </div>
+        <div className="popover-section">
+          <div className="section-caption">{trace.title}</div>
+          <div className="substitution" data-testid="substitution">
+            {trace.text}
+          </div>
+          <p className="trace-note">{trace.note}</p>
+        </div>
+        {error && (
+          <p className="popover-error" role="alert">
+            {error}
+          </p>
+        )}
+        {v.editable && (
+          <div className="inline-parameter">
+            <ParameterInput
+              label="修改该节点输入"
+              value={parameters[id] ?? v.default}
+              suffix={unit(v.units)}
+              min={v.minimum}
+              max={v.maximum}
+              disabled={busy}
+              onChange={(n) => onParameter(id, n)}
+            />
+            <button className="button primary" onClick={onRun} disabled={busy}>
+              {busy ? "计算中…" : "运行并更新"}
+            </button>
+            <small>
+              {dirty
+                ? "输入已修改；显示值为上次成功运行结果。"
+                : `模型默认值：${valueText(v.default, v.units)} ${unit(v.units)}`}
+            </small>
+          </div>
+        )}
+        {!!v.dependencies.length && (
+          <div className="popover-section">
             <div className="section-caption">
-              原始模型公式<span>点选公式中的变量继续追溯</span>
+              直接依赖<span>{v.dependencies.length} 个</span>
             </div>
-            <div className="live-formula" data-testid="node-formula">
-              <Formula variable={v} index={index} onNode={onNode} />
+            <div className="popover-dependencies">
+              {v.dependencies.map((dep) => (
+                <button key={dep} onClick={() => onNode(dep)}>
+                  <span>{index.variables[dep].name}</span>
+                  <b>
+                    {valueText(
+                      nodeValue(dep, result, at),
+                      index.variables[dep].units,
+                    )}
+                  </b>
+                </button>
+              ))}
             </div>
           </div>
-          <div className="substitution-section">
-            <div className="section-caption">
-              {trace.title}
-              <span>第 {result.rows[at].Time} 月</span>
-            </div>
-            <div className="substitution" data-testid="substitution">
-              {trace.text}
-            </div>
-            <p>{trace.note}</p>
-          </div>
-          {v.editable && (
-            <div className="inline-parameter">
-              <ParameterInput
-                label="修改该节点输入"
-                value={parameters[active] ?? v.default}
-                suffix={unit(v.units)}
-                min={v.minimum}
-                max={v.maximum}
-                disabled={busy}
-                onChange={(n) => onParameter(active, n)}
-              />
-              <button
-                className="button primary"
-                disabled={busy}
-                onClick={onRun}
-              >
-                {busy ? "计算中…" : "运行并更新传导图"}
-              </button>
-              <small>
-                {dirty
-                  ? "输入已修改；图中仍为上次成功运行的数值。"
-                  : `模型默认 ${valueText(v.default, v.units)} ${unit(v.units)}`}
-              </small>
-            </div>
+        )}
+        <details className="popover-source">
+          <summary>
+            来源与取值依据 <span>{v.status}</span>
+          </summary>
+          {source.length ? (
+            source.map((s, i) => <p key={i}>{s}</p>)
+          ) : (
+            <p>{summary || "按原模型方程计算。"}</p>
           )}
-          <div className="inspector-source">
-            <div className="section-caption">
-              数据来源与取值依据
-              <span className="source-status">{v.status}</span>
-            </div>
-            {source.length ? (
-              source.map((s, i) => <p key={i}>{s}</p>)
-            ) : (
-              <p>{sourceSummary || "按原模型方程计算。"}</p>
-            )}
-            <details>
-              <summary>查看完整定义与模型注释</summary>
-              <div className="source-text">{v.comment}</div>
-            </details>
-          </div>
-        </div>
-        <div className="inspector-relations">
-          {relationships.map(([title, ids]) => (
-            <section key={title}>
-              <div className="section-caption">
-                {title}
-                <span>{ids.length} 个节点</span>
-              </div>
-              {ids.length ? (
-                <div className="relation-list">
-                  {ids.map((id) => {
-                    const item = index.variables[id];
-                    return (
-                      <button key={id} onClick={() => onNode(id)}>
-                        <span>
-                          <b>{item.name}</b>
-                          <small>
-                            {item.type} · {unit(item.units)}
-                          </small>
-                        </span>
-                        <strong>
-                          {valueText(nodeValue(id, result, at), item.units)}
-                          <Icon name="chevron" size={12} />
-                        </strong>
-                      </button>
-                    );
-                  })}
-                </div>
-              ) : (
-                <p className="relation-empty">
-                  {title === "直接输入因素"
-                    ? "外生输入或固定常数"
-                    : "最终输出 / 独立记录项"}
-                </p>
-              )}
-            </section>
-          ))}
-          <button className="button full" onClick={onNeighborhood}>
-            <Icon name="chart" size={15} />
-            展开此节点的全部依赖图
-          </button>
-        </div>
-      </div>
-      {!["时间设置"].includes(v.group) && (
-        <details className="node-series">
-          <summary>查看此节点的时间序列</summary>
-          <LineChart
-            unit={unit(v.units)}
-            height={240}
-            label={`${v.name}时间序列`}
-            series={[
-              {
-                name: "基准情景",
-                rows: baseline.rows,
-                key: active,
-                color: "#9caec6",
-                dashed: true,
-              },
-              {
-                name: "当前情景",
-                rows: result.rows,
-                key: active,
-                color: "#2166d1",
-              },
-            ]}
-          />
+          <details>
+            <summary>完整定义与注释</summary>
+            <p>{v.comment}</p>
+          </details>
         </details>
-      )}
-    </section>
+      </div>
+      <footer className="node-popover-footer">
+        {v.dependencies.length ? (
+          <button className="button primary" onClick={() => onExpand(id)}>
+            <Icon name="chart" size={14} />
+            {expanded.has(id) ? "收起此节点依赖" : "在图中展开依赖"}
+          </button>
+        ) : (
+          <span>此节点为输入参数，无上游依赖。</span>
+        )}
+        <small>Esc 关闭</small>
+      </footer>
+    </section>,
+    document.body,
   );
 }
