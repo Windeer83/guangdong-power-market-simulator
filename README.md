@@ -2,6 +2,8 @@
 
 以 Python 实现广东年度中长期价格系统动力学模型，以 React 网页展示价格传导、节点公式、仿真和情景对比。运行不需要 Vensim、MATLAB 或 XMind。
 
+在线访问：**[广东电力市场仿真平台](https://power-market-wswdriet.sealosgzg.site/#transmission)**，已部署至 Sealos 广州区域。
+
 ## 功能
 
 - **价格传导分析（首页）**：一张可逐层展开的因素图，以潜在议价价格为终点。单击节点在当前位置显示公式、数值代入和来源；双击在同一张图中展开或收起直接依赖，保留其他已展开分支。
@@ -92,6 +94,7 @@ frontend/src/         页面、组件、图表与界面样式
 models/               模型方程和变量目录
 tests/                数值对照、业务边界与接口测试
 docs/                 模型、使用及 Sealos 部署说明
+.sealos/template.yaml 可复用的 Sealos 应用模板
 .github/workflows/    测试、镜像构建和发布
 Dockerfile            前端构建 + Python 运行镜像
 compose.yaml          本地容器启动配置

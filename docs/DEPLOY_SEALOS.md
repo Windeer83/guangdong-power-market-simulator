@@ -1,5 +1,17 @@
 # 在 Sealos 创建应用
 
+## 当前在线应用
+
+访问：**[广东电力市场仿真平台](https://power-market-wswdriet.sealosgzg.site/#transmission)**。
+
+2026-12-01 已部署至 Sealos 广州区域，应用名称为 `power-market-kbynnedk`，运行镜像为 `ghcr.io/windeer83/guangdong-power-market-simulator:sha-e556e6c`。配置为 1 个实例、0.5 核 CPU、512 MiB 内存，无数据库和持久化磁盘。
+
+部署验证：实例 Ready 1/1，首页和 `/healthz` 返回 HTTP 200；公网页面已检查单击公式、双击依赖展开、情景切换、导出和手机布局。
+
+可在 [Sealos 广州控制台](https://gzg.sealos.run/) 的应用管理中查看实例、日志与用量。GitHub 发布镜像后，在此应用中修改镜像版本并部署即可更新，保持原访问地址。
+
+可复用模板位于 [`.sealos/template.yaml`](../.sealos/template.yaml)，包含 Deployment、Service、HTTPS Ingress 和控制台应用入口。模板固定使用本次已验证的镜像版本，通过 [Sealos 官方部署工具](https://github.com/labring/sealos-skills/tree/main/plugins/sealos/skills/use-sealos) 的 `deploy <template.yaml> --dry-run` 校验后，再移除 `--dry-run` 创建应用。模板为每个新实例生成独立名称和域名；更新当前应用时使用控制台的镜像更新操作。
+
 ## 1. 确认 GitHub 镜像已发布
 
 打开仓库的 [Actions](https://github.com/Windeer83/guangdong-power-market-simulator/actions)，确认最新的 **Test and publish container** 为绿色。流水线已包含 Python 数值测试、因素图范围与展开测试、镜像构建、实际容器启动和仿真接口检查。
