@@ -37,6 +37,10 @@ export const UNIT = {
   CNY: "元",
   "CNY/m3": "元/m³",
   "MWh/Month": "MWh/月",
+  "CNY/MWh/Month": "元/MWh/月",
+  "kg/MWh": "kg/MWh",
+  "m3/MWh": "m³/MWh",
+  "kg/ton": "kg/吨",
 };
 export const fmt = (v, digits = 2) =>
   Number.isFinite(v)

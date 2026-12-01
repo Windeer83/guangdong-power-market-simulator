@@ -10,6 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from .engine import ModelError, VARIABLES, catalog, result_summary, simulate
+from .explanation import explain_prices
 
 app = FastAPI(title="广东电力交易研究平台", version="1.0.0")
 
@@ -51,7 +52,8 @@ def simulation(request: SimulationRequest):
     rows = run(request)
     return {"name": request.name, "parameters": request.parameters,
             "time_step": request.time_step, "duration": request.duration,
-            "summary": result_summary(rows), "rows": rows}
+            "summary": result_summary(rows), "rows": rows,
+            "explanation": explain_prices(rows, request.time_step)}
 
 
 @app.post("/api/export")

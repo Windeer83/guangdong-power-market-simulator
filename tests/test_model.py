@@ -74,6 +74,11 @@ class ApiTests(unittest.TestCase):
         response = self.client.post("/api/simulate", json={"parameters": {"SHOCK": 160}})
         self.assertEqual(response.status_code, 200)
         self.assertAlmostEqual(response.json()["summary"]["final_price"], 507.859860248, places=7)
+        data = response.json()
+        self.assertEqual(len(data["explanation"]["terms"]), 11)
+        self.assertEqual(len(data["explanation"]["rows"]), len(data["rows"]))
+        for point, trace in zip(data["rows"], data["explanation"]["rows"]):
+            self.assertAlmostEqual(trace["total"], point["TARGET"], places=8)
 
     def test_invalid_parameter_and_export(self):
         for params in [{"COAL0": "800"}, {"COAL0": True}, {"COAL0": -1}, {"LOSS": 1}, {"TARGET": 0}]:

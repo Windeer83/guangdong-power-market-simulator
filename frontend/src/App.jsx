@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import Icon from "./components/Icon.jsx";
 import Workbench from "./pages/Workbench.jsx";
+import Transmission from "./pages/Transmission.jsx";
 import Comparison from "./pages/Comparison.jsx";
 import Parameters from "./pages/Parameters.jsx";
 import ModelGuide from "./pages/ModelGuide.jsx";
@@ -16,6 +17,13 @@ import {
 } from "./lib.js";
 
 const NAV = [
+  {
+    id: "transmission",
+    label: "价格传导分析",
+    icon: "chart",
+    title: "价格传导分析",
+    description: "看清影响因素、计算公式与传导过程，逐项核对价格形成",
+  },
   {
     id: "workbench",
     label: "仿真工作台",
@@ -47,7 +55,7 @@ const NAV = [
 ];
 function initialPage() {
   const hash = location.hash.slice(1);
-  return NAV.some((n) => n.id === hash) ? hash : "workbench";
+  return NAV.some((n) => n.id === hash) ? hash : "transmission";
 }
 
 export default function App() {
@@ -127,20 +135,34 @@ export default function App() {
     setPreset(item.id);
     setError("");
   }
-  async function run() {
+  function run() {
+    return executeRun({ name, parameters: { ...parameters }, ...settings });
+  }
+  function runPreset(item) {
+    applyPreset(item);
+    return executeRun({
+      name: item.fullName || item.name,
+      parameters: { ...item.parameters },
+      ...settings,
+    });
+  }
+  async function executeRun(body) {
     const sequence = ++runSequence.current;
     setBusy(true);
     setError("");
-    const body = { name, parameters: { ...parameters }, ...settings };
     try {
       const sameGrid =
-        baseline?.time_step === settings.time_step &&
-        baseline?.duration === settings.duration;
+        baseline?.time_step === body.time_step &&
+        baseline?.duration === body.duration;
       const [next, base] = await Promise.all([
         runModel(body),
         sameGrid
           ? Promise.resolve(baseline)
-          : runModel({ name: "基准情景", ...settings }),
+          : runModel({
+              name: "基准情景",
+              time_step: body.time_step,
+              duration: body.duration,
+            }),
       ]);
       if (sequence === runSequence.current) {
         setResult(next);
@@ -243,8 +265,8 @@ export default function App() {
         </button>
         <a
           className="brand"
-          href="#workbench"
-          onClick={() => navigate("workbench")}
+          href="#transmission"
+          onClick={() => navigate("transmission")}
         >
           <span className="brand-symbol">
             <Icon name="bolt" size={29} />
@@ -316,7 +338,7 @@ export default function App() {
             <p>{currentNav.description}</p>
           </div>
           <div className="heading-actions">
-            {page === "workbench" && (
+            {["workbench", "transmission"].includes(page) && (
               <button
                 className="button"
                 onClick={exportResults}
@@ -393,6 +415,23 @@ export default function App() {
           </div>
         ) : (
           <>
+            {page === "transmission" && (
+              <Transmission
+                {...{
+                  model,
+                  result,
+                  baseline,
+                  parameters,
+                  preset,
+                  busy,
+                  dirty,
+                }}
+                onPreset={runPreset}
+                onParameter={updateParameter}
+                onRun={run}
+                onParameters={() => navigate("parameters")}
+              />
+            )}
             {page === "workbench" && (
               <Workbench
                 {...{
@@ -428,7 +467,7 @@ export default function App() {
                   });
                   setName(s.name);
                   setPreset("custom");
-                  navigate("workbench");
+                  navigate("transmission");
                 }}
                 onError={setError}
               />
@@ -444,7 +483,7 @@ export default function App() {
                   notify("已恢复模型默认参数");
                 }}
                 onRun={() => {
-                  navigate("workbench");
+                  navigate("transmission");
                   run();
                 }}
               />

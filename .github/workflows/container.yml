@@ -60,7 +60,7 @@ jobs:
           done
           curl -fsS http://127.0.0.1:8000/ | grep -q 'id="root"'
           curl -fsS http://127.0.0.1:8000/api/simulate -H 'Content-Type: application/json' -d '{"parameters":{"SHOCK":160}}' > /tmp/result.json
-          python -c "import json; d=json.load(open('/tmp/result.json')); assert abs(d['summary']['final_price']-507.859860248)<1e-7"
+          python -c "import json; d=json.load(open('/tmp/result.json')); assert abs(d['summary']['final_price']-507.859860248)<1e-7; assert len(d['explanation']['terms'])==11; assert all(abs(t['total']-r['TARGET'])<1e-8 for t,r in zip(d['explanation']['rows'],d['rows']))"
           docker logs simulator
       - name: Log in to GitHub Container Registry
         if: github.event_name != 'pull_request'
