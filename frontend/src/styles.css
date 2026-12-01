@@ -382,6 +382,7 @@ p {
 .button.primary:not(:disabled):hover {
   background: #1555b8;
   border-color: #1555b8;
+  color: #fff;
 }
 .button.full {
   width: 100%;
